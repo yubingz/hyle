@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hyle"
+version = "0.1.0"
+description = "Lossless memory with sparse recall"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "yubingz", email = "yubingz@126.com" }]
+keywords = ["memory", "agent", "recall", "embedding"]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=2.2"]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/yubingz/hyle"
+Repository = "https://github.com/yubingz/hyle"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
