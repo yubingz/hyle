@@ -1,143 +1,107 @@
-# Hyle — Lossless Memory with Sparse Recall
+# Hyle
 
-> **ὕλη** (hylē): matter, the raw stuff from which form emerges.
-> In Aristotle's hylomorphism, every entity is **hyle** (matter) + **morphe** (form).
-> Hyle stores your memories as raw matter; the index is the form that makes them retrievable.
+> **ὕλη** (Ancient Greek: *hyle*) — Aristotle's concept of *matter*, the raw substrate that takes form.
 
-## Why Hyle?
-
-Most AI memory systems face a fundamental tradeoff: **compress memories into knowledge graphs** (like Cognee) and lose the original nuance, or **store raw text** and struggle with retrieval.
-
-Hyle resolves this with the **Library Model**:
-
-| Layer | Analogy | Implementation | Purpose |
-|-------|---------|---------------|---------|
-| **Hyle** (原文层) | Books on shelves | Raw text in SQLite | Zero-loss storage |
-| **Morphe** (索引层) | Card catalog | Sparse index nodes with metadata | Fast structured lookup |
-| **Syndesmos** (关联层) | Cross-references | Lightweight link graph | Chain recall via connections |
-| **Noesis** (语义层) | The librarian's intuition | Embedding vectors | Semantic similarity search |
-
-### The Knowledge Pollution Problem
-
-Graph-based memory systems (e.g., Cognee) construct knowledge graphs by extracting entities via LLM. This introduces a critical problem: **LLM common-sense nodes are noise in memory**.
-
-When building a knowledge graph from "I discussed PostgreSQL migration with Alice yesterday", the LLM creates nodes like:
-- `PostgreSQL` → `is a` → `relational database`
-- `Alice` → `is a` → `human name`
-
-These are **common knowledge** — the LLM already knows them. In a memory system, they're pure noise that:
-- Dilutes unique user-specific information
-- Creates high-degree "black hole" nodes in graph traversal
-- Wastes 300-700 nodes/day of storage and processing
-
-Hyle avoids this by **never extracting entities for storage**. Instead, we store original text and create sparse index entries that point back to the source. The LLM's knowledge stays in the LLM; only **novel, user-specific information** gets persisted.
+**Lossless Memory with Sparse Recall** — a four-layer memory architecture for AI agents.
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│                  Noesis Layer                │
-│         (Embedding-based Semantic Match)     │
-│         Replaces TF-IDF with real vectors    │
-├─────────────────────────────────────────────┤
-│               Syndesmos Layer                │
-│         (Lightweight Link Graph)             │
-│         Chain recall: A→B→C via links        │
-├─────────────────────────────────────────────┤
-│                Morphe Layer                  │
-│         (Sparse Index Nodes)                 │
-│         Metadata: time, person, topic, etc.  │
-├─────────────────────────────────────────────┤
-│                 Hyle Layer                   │
-│         (Raw Text Storage)                   │
-│         Zero-loss, always complete           │
-└─────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────┐
+│                   Noesis Layer                   │  ← Semantic search (embeddings)
+│              vector_search.py                    │
+├─────────────────────────────────────────────────┤
+│                 Syndesmos Layer                  │  ← Link graph + chain recall
+│           link_graph.py + chain_recall.py        │
+├─────────────────────────────────────────────────┤
+│                  Morphe Layer                    │  ← Sparse index (person, topic, tags)
+│               sparse_index.py                    │
+├─────────────────────────────────────────────────┤
+│                   Hyle Layer                     │  ← Zero-loss raw text storage
+│                 raw_store.py                     │
+└─────────────────────────────────────────────────┘
 ```
 
-### Key Design Decisions
+### v0.2.0: Advanced Cognitive Layers
 
-1. **Store originals, not abstractions** — The LLM already knows common knowledge; only user-specific information is worth persisting
-2. **Index nodes are pointers, not content** — A Morphe node doesn't contain the memory; it points to the Hyle record
-3. **Links are sparse and intentional** — Unlike knowledge graphs that auto-extract every relation, links are created only when semantically meaningful
-4. **Embedding replaces TF-IDF** — The one gap in NOESIS-II; Hyle uses proper vector embeddings for semantic matching
-5. **Novelty detection with knowledge boundary** — Distinguishes "new to this user" from "new to the LLM"
+| Module | Purpose |
+|--------|---------|
+| `affective.py` | Emotion weight — valence/arousal modulates memory decay |
+| `forgetting.py` | Adaptive forgetting — rate-distortion + SM-2 spaced repetition |
+| `persona.py` | OCEAN personality — distill Big Five from memory content |
+| `consciousness.py` | Consciousness — values, preferences, decision styles |
+| `narrative.py` | Narrative intelligence — 5-step pipeline for coherent stories |
+| `novelty.py` | Knowledge boundary — detect LLM common knowledge vs. user-specific info |
 
 ## Quick Start
 
 ```python
 from hyle import HyleMemory
 
-mem = HyleMemory(db_path="~/.hyle/memories.db")
+mem = HyleMemory()  # defaults to ~/.hyle/hyle.db
 
-# Store a memory
-mem.store("Discussed PostgreSQL migration plan with Alice. She suggested using pg_dump with --jobs=4 for parallel export.")
+# Store
+n1 = mem.store("Discussed project timeline with Alice", person="Alice", topic="project")
+n2 = mem.store("Alice suggested using Rust for the API", person="Alice", topic="project")
 
-# Recall by meaning
-results = mem.recall("database migration discussion")
+# Link
+mem.link(n1, n2, strength=0.8, relation="then")
 
-# Recall by connection chain
-results = mem.recall_chain("PostgreSQL", max_hops=3)
+# Recall
+results = mem.recall("Alice project")
 
-# Time-bounded recall
-results = mem.recall("migration", time_range=("2025-06-20", "2025-06-25"))
+# Chain recall (follow links)
+chain = mem.recall_chain(n1, max_hops=3)
+
+# v0.2.0: Emotion analysis
+emotion = mem.get_emotion("I'm so excited about this breakthrough!")
+
+# v0.2.0: Lifecycle management
+state = mem.evaluate_lifecycle(n1)  # ACTIVE/SLEEP/ARCHIVE/DELETE
+
+# v0.2.0: Spaced repetition
+mem.review(n1, quality=4)  # SM-2, quality 0-5
+
+# v0.2.0: Persona
+persona = mem.update_persona()
+
+# v0.2.0: Narrative
+story = mem.narrate("project with Alice", seed_node_ids=[n1, n2])
+print(story["narrative_text"])
 ```
 
-## Comparison with Alternatives
+## The Knowledge Pollution Problem
 
-| Feature | Hyle | Cognee | mem0 | MemGPT |
-|---------|------|--------|------|--------|
-| Storage | Raw text (zero-loss) | Knowledge graph (lossy) | Key-value pairs | Message history |
-| Retrieval | 4-layer (text→index→link→embedding) | 14 graph modes | Semantic search | Recency + relevance |
-| Knowledge pollution | None (no entity extraction) | Severe (LLM common-sense nodes) | Minimal | N/A |
-| Novelty detection | Knowledge boundary filter | None | None | None |
-| Embedding-based | Yes (Noesis layer) | Yes | Yes | Limited |
-| Memory-specific | Episodic memory focus | Knowledge management | Preference memory | Conversation memory |
+Standard AI memory systems store everything, including LLM common knowledge ("Python is a programming language"). This pollutes the knowledge base with noise an LLM already knows.
 
-## Project Structure
+**Hyle's solution:** `KnowledgeBoundaryDetector` distinguishes LLM common knowledge from user-specific information, only storing what's genuinely novel.
 
-```
-hyle/
-├── hyle/
-│   ├── __init__.py
-│   ├── storage/          # Hyle Layer - raw text storage
-│   │   ├── __init__.py
-│   │   └── raw_store.py
-│   ├── index/            # Morphe Layer - sparse index
-│   │   ├── __init__.py
-│   │   └── sparse_index.py
-│   ├── recall/           # Syndesmos Layer - link graph + chain recall
-│   │   ├── __init__.py
-│   │   ├── link_graph.py
-│   │   └── chain_recall.py
-│   ├── semantic/         # Noesis Layer - embedding search
-│   │   ├── __init__.py
-│   │   └── vector_search.py
-│   ├── core.py           # HyleMemory main API
-│   ├── schema.py         # Database schema
-│   └── novelty.py        # Knowledge boundary detector
-├── tests/
-├── docs/
-├── examples/
-├── pyproject.toml
-└── README.md
+## Design Philosophy
+
+| Principle | Implementation |
+|-----------|---------------|
+| **Zero loss** | Raw text stored verbatim — never summarized away |
+| **Sparse index** | Morphe layer adds lightweight metadata, not heavy vectors |
+| **Chain recall** | Follow links to discover connected memories (BFS with decay) |
+| **Optional embedding** | Works without sentence-transformers; keyword fallback |
+| **Single SQLite** | No external services needed |
+
+## Installation
+
+```bash
+pip install hyle                    # Core only (keyword search)
+pip install hyle[semantic]          # + embedding search (sentence-transformers)
 ```
 
-## Name Origin
+## Name
 
-**Hyle** (ὕλη) is Ancient Greek for "matter" — the raw material from which all things are formed. In Aristotle's hylomorphic theory, every concrete entity is a compound of **hyle** (matter, potentiality) and **morphe** (form, actuality).
+**Hyle** (ὕλη) = *matter* / *substrate* in Aristotle's metaphysics. The raw material that takes *form* (morphe).
 
-This maps perfectly to our memory architecture:
-- **Hyle** = the raw experiential text (matter, the undifferentiated potential)
-- **Morphe** = the sparse index that gives structure and retrievability (form)
-- **Syndesmos** = the links that connect memories (bindings)
-- **Noesis** = the semantic understanding that enables intuitive recall (intellection)
-
-Without hyle, morphe is empty structure. Without morphe, hyle is inaccessible chaos. Together, they make memory that is both **complete** and **retrievable**.
+- **Hyle** = raw memories (the matter)
+- **Morphe** = sparse index (the form imposed on matter)
+- **Syndesmos** = links (the binding between formed memories)
+- **Noesis** = semantic understanding (the comprehension of it all)
 
 ## License
 
 MIT
-
-## Acknowledgments
-
-Hyle evolved from [NOESIS-II](https://github.com/yubingz/noesis-ii), incorporating lessons from comparing with [Cognee](https://github.com/topoteretes/cognee)'s knowledge graph approach and identifying the knowledge pollution problem in graph-based memory systems.
